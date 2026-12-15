@@ -1,0 +1,44 @@
+services:
+  mysql:
+    image: mysql:8.0
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS:?请在项目根目录.env中设置 DB_PASS}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docs/sql/HomeMenu.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./docs/sql/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-uroot", "-p$$MYSQL_ROOT_PASSWORD" ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  serve:
+    build: ./serve
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASS: ${DB_PASS:?请在项目根目录 .env中设置 DB_PASS}
+      DB_NAME: home_menu
+      SESSION_SECRET: ${SESSION_SECRET:?请在项目根目录 .env中设置SESSION_SECRET}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  web:
+    build: ./client
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - serve
+
+volumes:
+  mysql-data:
